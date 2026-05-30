@@ -1,0 +1,29 @@
+.person-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.person-avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid white;
+}
+
+.person-name {
+  font-size: 24px;
+  font-weight: 800;
+  color: black;
+}
+
+.person-status {
+  font-size: 14px;
+}
+
+.text-container{
+  display: flex;
+  flex-direction: column;
+}

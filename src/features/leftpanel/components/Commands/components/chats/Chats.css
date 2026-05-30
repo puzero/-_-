@@ -1,0 +1,40 @@
+/* Chats.css – фиксированная высота и видимые кнопки */
+.chats-container {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 360px;
+  height: 500px;                  /* фиксируем высоту */
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 100;
+}
+
+/* Обёртка ListPanel – растягиваем на всю высоту */
+.chats-container .list-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Центральная часть (поиск + список комнат) – будет прокручиваться */
+.chats-container .list-panel__center {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 0;                   /* позволяет блоку сжиматься */
+}
+
+/* Нижняя панель с кнопками – приклеена к низу */
+.chats-container .list-panel__bottom {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-top: 1px solid #e0e0e0;
+  background: #ffffff;
+  display: flex;
+  gap: 8px;
+}

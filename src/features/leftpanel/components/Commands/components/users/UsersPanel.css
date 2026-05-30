@@ -1,0 +1,265 @@
+.users-panel-container {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 100;
+  width: 500px;
+  max-width: 90vw;
+  height: 600px;
+  max-height: 85vh;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.users-panel-container .list-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.users-panel-container .list-panel__center {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0;
+}
+
+.users-panel-container .list-panel__bottom {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-top: 1px solid #e2e8f0;
+  background-color: #fefefe;
+}
+
+.users-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.users-search {
+  padding: 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  flex-shrink: 0;
+}
+
+.users-search-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 14px;
+  border: 1px solid #cbd5e0;
+  border-radius: 20px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.users-search-input:focus {
+  border-color: #3182ce;
+  box-shadow: 0 0 0 2px rgba(49, 130, 206, 0.2);
+}
+
+.users-list {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.user-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.user-item:hover {
+  background-color: #f7fafc;
+}
+
+.user-info {
+  flex: 1;
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #1a202c;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.user-matrix-id {
+  font-size: 0.75rem;
+  color: #718096;
+  word-break: break-all;
+}
+
+.delete-user-btn {
+  padding: 6px 14px;
+  background-color: #e53e3e;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.delete-user-btn:hover:not(:disabled) {
+  background-color: #c53030;
+}
+
+.delete-user-btn:disabled {
+  background-color: #fc8181;
+  cursor: not-allowed;
+}
+
+
+.users-loading,
+.users-error,
+.users-empty {
+  padding: 20px;
+  text-align: center;
+  color: #718096;
+}
+
+.users-bottom {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+
+.user-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.block-btn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+  border: none;
+}
+
+.block-btn.block {
+  background-color: #e67e22;
+  color: white;
+}
+
+.block-btn.block:hover {
+  background-color: #d35400;
+}
+
+.block-btn.unblock {
+  background-color: #27ae60;
+  color: white;
+}
+
+.block-btn.unblock:hover {
+  background-color: #2ecc71;
+}
+
+.delete-user-btn {
+  padding: 6px 14px;
+  background-color: #e53e3e;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.delete-user-btn:hover:not(:disabled) {
+  background-color: #c53030;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.user-blocked-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  background-color: #e67e22;
+  color: white;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  font-weight: normal;
+}
+.user-position {
+  font-size: 0.8rem;
+  color: #718096;
+  margin-top: 2px;
+  display: block;
+}
+
+/* Предотвращаем горизонтальную прокрутку */
+.user-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid #edf2f7;
+  transition: background 0.2s;
+  min-width: 0;               /* разрешаем элементам сжиматься */
+}
+
+.user-info {
+  flex: 1;
+  min-width: 0;              
+  overflow: hidden;           /* скрываем выходящий за границы контент */
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #1a202c;
+  display: block;
+  margin-bottom: 4px;
+  word-break: break-word;     /* перенос длинных слов */
+  overflow-wrap: break-word;
+  white-space: normal;        /* разрешаем перенос строк */
+}
+
+.user-position {
+  font-size: 0.8rem;
+  color: #718096;
+  margin-top: 2px;
+  display: block;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+/* Убедимся, что контейнер списка тоже не растягивается */
+.users-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;         
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;                /* ограничиваем ширину родителем */
+}

@@ -1,0 +1,75 @@
+ul {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;        
+}
+
+li {
+    padding: 12px 20px;
+    font-size: 16px;
+    font-weight: 450;
+    color: #1e2a3e;
+    background-color: transparent;
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+    border-radius: 12px;   
+    margin: 0 8px;     
+}
+
+li:hover {
+    background-color: #f0f2f5;
+}
+
+li:active {
+    background-color: #e4e6ea;
+}
+
+.hamburger-list {
+    position: fixed;
+    top: 0;
+    left: -280px;      
+    width: 280px;
+    height: 100%;
+    background-color: #ffffff;
+    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.05), 1px 0 4px rgba(0, 0, 0, 0.02);
+    transition: left 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0 20px 0;
+
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.hamburger-list::-webkit-scrollbar {
+    display: none;
+}
+
+
+.hamburger-list.open {
+    left: 0;
+}
+
+
+.avatar-img {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin: 8px auto 24px auto; 
+    display: block;
+    border: 2px solid #f0f2f5;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+
+.logout {
+    color: #e85c4d;
+    margin-top: 16px;       
+}
+.logout:hover {
+    background-color: #fee9e7;
+}

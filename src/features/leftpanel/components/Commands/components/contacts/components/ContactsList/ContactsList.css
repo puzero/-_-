@@ -1,0 +1,160 @@
+.contacts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contact-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid #edf2f7;
+  transition: background 0.2s;
+}
+
+.contact-item:hover {
+  background-color: #f7fafc;
+}
+
+.contact-info {
+  flex: 1;
+}
+
+.contact-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #1a202c;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.contact-matrix-id {
+  font-size: 0.75rem;
+  color: #718096;
+  word-break: break-all;
+}
+
+.start-chat-btn {
+  padding: 6px 14px;
+  background-color: #3182ce;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.start-chat-btn:hover {
+  background-color: #2c5282;
+}
+
+.start-chat-btn:active {
+  transform: scale(0.96);
+}
+
+.contacts-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.contacts-search {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #fff;
+  flex-shrink: 0;
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 14px;
+  border: 1px solid #cbd5e0;
+  border-radius: 20px;
+  outline: none;
+  transition: border 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.search-input:focus {
+  border-color: #3182ce;
+  box-shadow: 0 0 0 2px rgba(49, 130, 206, 0.2);
+}
+
+.contacts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.contact-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid #edf2f7;
+  transition: background 0.2s;
+}
+
+.contact-item:hover {
+  background-color: #f7fafc;
+}
+
+.contact-info {
+  flex: 1;
+}
+
+.contact-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #1a202c;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.contact-matrix-id {
+  font-size: 0.75rem;
+  color: #718096;
+  word-break: break-all;
+}
+
+.start-chat-btn {
+  padding: 6px 14px;
+  background-color: #3182ce;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.start-chat-btn:hover {
+  background-color: #2c5282;
+}
+
+.start-chat-btn:active {
+  transform: scale(0.96);
+}
+
+.contacts-loading,
+.contacts-error,
+.contacts-empty {
+  text-align: center;
+  padding: 20px;
+  color: #718096;
+}
+
+.contact-position {
+  font-size: 0.8rem;
+  color: #718096;
+  margin-top: 2px;
+  display: block;
+}

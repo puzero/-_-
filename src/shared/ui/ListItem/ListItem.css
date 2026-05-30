@@ -1,0 +1,24 @@
+.list-item{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background-color: #fff;
+    border-bottom: 1px solid #e9eef2;
+    transition: background-color 0.2s;
+    text-align: left;
+    padding-top: 20px;
+    padding-bottom: 20px;
+    width: 100%;
+}
+
+.list-item-img {
+    width: 25px;
+    height: 25px;
+    object-fit: cover;
+    object-position: center;
+}
+
+
+.list-item:hover {
+  background-color: #f5f7f9;
+}

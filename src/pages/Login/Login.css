@@ -1,0 +1,132 @@
+.login-form {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: #ffffff;
+  border-radius: 32px;
+  box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.08), 0 2px 5px -2px rgba(0, 0, 0, 0.02);
+  width: 90%;
+  max-width: 460px;
+  padding: 2rem 1.75rem;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.login-form h2 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  margin: 0 0 0.25rem 0;
+  color: #1a373e;
+}
+
+.login-form .subhead {
+  font-size: 0.8rem;
+  color: #7e9aa6;
+  margin-bottom: 1.5rem;
+  padding-left: 0.75rem;
+  font-weight: 420;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.field label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #2c3e44;
+  margin-left: 4px;
+}
+
+.field input {
+  padding: 0.85rem 1rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  background-color: #ffffff;
+  border: 1.5px solid #e2edf2;
+  border-radius: 20px;
+  transition: all 0.2s ease;
+  outline: none;
+  color: #1a2c2e;
+}
+
+.field input::placeholder {
+  color: #b9cdda;
+  font-weight: 400;
+}
+
+.field input:focus {
+  border-color: #9ab3c2;
+  box-shadow: 0 0 0 3px rgba(154, 179, 194, 0.2);
+}
+
+.error-message {
+  background-color: #fff8f5;
+  border-left: 3px solid #e2b6a1;
+  border-radius: 16px;
+  padding: 0.7rem 1rem;
+  font-size: 0.8rem;
+  color: #bc6f4b;
+  margin: 0.5rem 0 1rem;
+}
+
+.login-btn {
+  width: 100%;
+  background-color: #f8fafc;
+  border: 1.5px solid #dce7ed;
+  border-radius: 40px;
+  padding: 0.85rem 1.2rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #2c4b54;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-top: 0.5rem;
+}
+
+.login-btn:hover {
+  background-color: #ffffff;
+  border-color: #cbdae2;
+  transform: translateY(-1px);
+}
+
+.form-footer {
+  text-align: center;
+  margin-top: 1.5rem;
+  font-size: 0.75rem;
+  color: #93aeb9;
+  border-top: 1px solid #ecf3f7;
+  padding-top: 1rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.form-footer a {
+  color: #5f8b9c;
+  text-decoration: none;
+  border-bottom: 1px dotted #cbdde3;
+  transition: color 0.2s;
+}
+
+.form-footer a:hover {
+  color: #3e6c7c;
+  border-bottom-color: #7fa1af;
+}
+
+.separator {
+  color: #cbdae2;
+}
+
+@media (max-width: 500px) {
+  .login-form {
+    padding: 1.5rem 1.25rem;
+    width: 92%;
+  }
+}

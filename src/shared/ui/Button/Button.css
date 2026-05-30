@@ -1,0 +1,27 @@
+.Btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    width: 200px;
+    height: 100px;
+    padding: 10px;
+    border-radius: 25px;
+    transition: all 0.2s ease;
+    font-weight: 500;
+    font-size: 14px;
+    justify-content: center;
+}
+
+.Btn:hover {
+    background: #e6e9f0;
+    transform: translateY(-2px);
+}
+
+.Btn-img{
+    width: 35px;
+    height: 35px;
+}

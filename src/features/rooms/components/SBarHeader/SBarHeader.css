@@ -1,0 +1,11 @@
+.container-header {
+    display: flex;
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.side-bar-input {
+    width: 100%;
+    border-bottom: 1px solid #d1d1d1;
+}
