@@ -22,9 +22,6 @@ export default function RoomList({ rooms, onRoomClick }) {
             </div>
             <div className="room-bottom">
               <span className="room-subtitle">{room.subtitle}</span>
-              {room.unread > 0 && (
-                <span className="room-unread">{room.unread}</span>
-              )}
             </div>
           </div>
         </div>

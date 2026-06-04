@@ -1,4 +1,3 @@
-// features/chat/components/chatinfo/ChatInfo.jsx
 import './ChatInfo.css';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import Cross from '../../../../shared/ui/Cross/Cross';
@@ -12,7 +11,6 @@ import { updateRoomName, updateRoomAvatar, deleteRoom, kickFromRoom } from '../.
 
 const MATRIX_HOME = import.meta.env.VITE_MATRIX_HOMESERVER_URL || 'http://localhost:8008';
 
-// Нормализация URL аватара
 const normalizeAvatarUrl = (url, roomId) => {
   if (!url || typeof url !== 'string') return '/default-avatar.png';
   const token = localStorage.getItem('access_token');
@@ -63,6 +61,10 @@ export default function ChatInfo({
   onRoomDeleted,
   onRoomNameUpdate,
   onRoomAvatarUpdate,
+  members,
+  memberCount,
+  onMemberCountChange,
+  onRefreshMembers,
 }) {
   const [roomName, setRoomName] = useState(initialRoomName);
   const [roomAvatar, setRoomAvatar] = useState(initialRoomAvatar);
@@ -75,67 +77,42 @@ export default function ChatInfo({
   const [success, setSuccess] = useState('');
   const avatarInputRef = useRef(null);
 
-  const [members, setMembers] = useState([]);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
-  const [loadingMembers, setLoadingMembers] = useState(false);
-  const [allContacts, setAllContacts] = useState([]); // все контакты с ролями и должностями
+  const [allContacts, setAllContacts] = useState([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
 
-  // Загрузка участников комнаты и полного списка контактов
-  const loadMembersAndContacts = async () => {
+  const loadContacts = async () => {
     if (!isGroup || !roomId) return;
-    setLoadingMembers(true);
+    setLoadingContacts(true);
     try {
-      // 1. Участники комнаты через Matrix API
-      const token = localStorage.getItem('matrix_access_token');
-      if (!token) throw new Error('No matrix token');
-      const res = await fetch(
-        `${MATRIX_HOME}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/members`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (!res.ok) {
-        if (res.status === 401) {
-          localStorage.clear();
-          window.location.href = '/login';
-          return;
-        }
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      const active = (data.chunk || []).filter(m => m.membership !== 'leave' && m.membership !== 'ban');
-      const membersList = active.map(m => ({
-        userId: m.state_key,
-        displayName: m.content?.displayname || m.state_key.split(':')[0].substring(1),
-        avatarUrl: m.content?.avatar_url || null,
-      }));
-      setMembers(membersList);
-
-      // 2. Все контакты (с ролями и должностями) через Sanctum API
       const contactsRes = await fetch('/api/contacts', {
         headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` }
       });
       if (contactsRes.ok) {
-        const contacts = await contactsRes.json(); // массив объектов с полями: id, matrix_user_id, display_name, role, position, avatar_url...
+        const contacts = await contactsRes.json();
         setAllContacts(contacts);
       }
     } catch (e) {
-      console.warn('Failed to load members/contacts', e);
+      console.warn('Failed to load contacts', e);
     } finally {
-      setLoadingMembers(false);
+      setLoadingContacts(false);
     }
   };
 
   useEffect(() => {
-    loadMembersAndContacts();
+    loadContacts();
   }, [isGroup, roomId]);
 
+  // ✅ Асинхронное удаление: сначала запрос, потом обновление списка
   const handleKickUser = async (userId) => {
     if (!window.confirm(`Исключить пользователя ${userId}?`)) return;
     try {
       await kickFromRoom(roomId, userId);
-      await loadMembersAndContacts(); // обновить список
+      // При успехе запрашиваем актуальный список участников с сервера
+      if (onRefreshMembers) await onRefreshMembers();
     } catch (err) {
-      console.error(err);
-      alert('Ошибка исключения пользователя');
+      console.error('Ошибка исключения:', err);
+      alert('Не удалось исключить пользователя');
     }
   };
 
@@ -244,10 +221,19 @@ export default function ChatInfo({
         <Cross onClick={onChatInfoClick} />
         <Person name={displayName} avatar={displayAvatar} status={displayStatus} height="100px" width="100px" marginTop="20px" />
 
-        {/* Кнопки быстрых действий (пока скрыты) */}
-        {/* <div className="chat-info-buttons"> ... </div> */}
+        {isGroup && (
+          <div className="chat-info-members-btn" style={{ padding: '0 20px', marginTop: '16px' }}>
+            <button
+              className="btn btn-edit"
+              onClick={() => setMembersModalOpen(true)}
+              disabled={loadingContacts}
+            >
+              <img src="/icons/mode-portrait.svg" alt="" className="btn-icon" />
+              Участники ({memberCount})
+            </button>
+          </div>
+        )}
 
-        {/* Редактирование для администратора/создателя */}
         {canManage && (
           <div className="chat-info-edit">
             {editNameMode ? (
@@ -280,14 +266,12 @@ export default function ChatInfo({
           </div>
         )}
 
-        {/* Только администратор может удалить чат */}
         {isAdmin && (
           <div className="chat-info-delete">
             <button className="btn btn-danger" onClick={handleDeleteRoom}>Удалить чат</button>
           </div>
         )}
 
-        {/* Информация о собеседнике для личного чата */}
         <div className="chat-info-contact">
           {!isGroup && (
             <>
@@ -297,33 +281,31 @@ export default function ChatInfo({
           )}
         </div>
 
-        {/* Статистика сообщений */}
         <div className="chat-info-files">
           <MessageStats stats={stats} onStatClick={handleStatClick} />
         </div>
       </div>
       <Overlay onClick={onChatInfoClick} />
 
-      {/* Модальное окно участников */}
       {membersModalOpen && (
         <MembersModal
           roomId={roomId}
           members={members}
-          allContacts={allContacts}        // передаём полные контакты
-          loading={loadingMembers}
+          allContacts={allContacts}
+          loading={loadingContacts}
           canKick={isAdmin || isCreator}
           onKickUser={handleKickUser}
           onClose={() => setMembersModalOpen(false)}
         />
       )}
 
-      {/* Модальное окно приглашения */}
       {inviteModalOpen && (
         <InviteUserModal
           roomId={roomId}
           onClose={() => setInviteModalOpen(false)}
-          members={members}                // текущие участники
-          allContacts={allContacts}        // все контакты для фильтрации
+          members={members}
+          allContacts={allContacts}
+          onInvited={onRefreshMembers}
         />
       )}
     </>

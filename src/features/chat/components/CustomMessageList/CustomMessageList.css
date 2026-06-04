@@ -115,3 +115,12 @@
   margin-top: 4px;
   text-align: right;
 }
+
+.custom-message-item {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.custom-message-item.removing {
+  opacity: 0;
+  transform: scale(0.9);
+}

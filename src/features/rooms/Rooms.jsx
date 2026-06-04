@@ -113,7 +113,6 @@ export default function Rooms({ width }) {
             avatar: normalizeAvatarUrl(room.avatar_url || room.avatar, room.id),
             title: room.title || room.name || 'Без имени',
             subtitle: room.subtitle || 'Нет сообщений',
-            unread: Number(room.unread) || 0,
             is_creator: room.is_creator,
             is_direct: room.is_direct,
           };
@@ -124,13 +123,7 @@ export default function Rooms({ width }) {
         });
 
       if (isMountedRef.current) {
-        setRooms(prevRooms => {
-          const serverMap = new Map(preparedRooms.map(r => [r.id, r]));
-          const keptRooms = prevRooms.filter(
-            r => !serverMap.has(r.id) && !deletedRoomIds.current.has(r.id)
-          );
-          return [...preparedRooms, ...keptRooms];
-        });
+        setRooms(preparedRooms);
         setError(null);
       }
     } catch (err) {
@@ -143,17 +136,12 @@ export default function Rooms({ width }) {
     }
   };
 
-  const updateRoomLastMessage = (roomId, newMessage, timestamp, senderId) => {
+  const updateRoomLastMessage = (roomId, newMessage, timestamp) => {
     if (!isMountedRef.current) return;
     setRooms(prevRooms =>
       prevRooms.map(room => {
         if (room.id === roomId) {
-          let newUnread = room.unread || 0;
-          if (senderId && senderId !== currentUserIdRef.current) {
-            const isCurrentChat = location.pathname === `/chat/${encodeURIComponent(roomId)}`;
-            if (!isCurrentChat) newUnread += 1;
-          }
-          const updated = { ...room, subtitle: newMessage, unread: newUnread };
+          const updated = { ...room, subtitle: newMessage };
           if (timestamp) {
             updated.date = new Date(timestamp).toLocaleString();
           }
@@ -164,10 +152,66 @@ export default function Rooms({ width }) {
     );
   };
 
+  const refreshLastMessage = async (roomId) => {
+    try {
+      const token = localStorage.getItem('matrix_access_token');
+      if (!token) return;
+      const res = await fetch(
+        `${MATRIX_HOME}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=5`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const events = data.chunk || [];
+      const lastValidEvent = events.find(ev => {
+        if (ev.type !== 'm.room.message') return false;
+        if (ev.unsigned?.redacted_because) return false;
+        const content = ev.content || {};
+        if (!content.body && !content.msgtype) return false;
+        return true;
+      });
+
+      if (lastValidEvent) {
+        const body = lastValidEvent.content.body || '';
+        const msgtype = lastValidEvent.content.msgtype;
+        let displayMessage = '';
+        if (msgtype === 'm.text') displayMessage = body;
+        else if (msgtype === 'm.emote') displayMessage = `* ${body}`;
+        else if (msgtype === 'm.image') displayMessage = '📷 Изображение';
+        else if (msgtype === 'm.audio') displayMessage = '🎤 Голосовое сообщение';
+        else if (msgtype === 'm.file') displayMessage = '📎 Файл';
+        else displayMessage = body || 'Сообщение';
+        const date = lastValidEvent.origin_server_ts
+          ? new Date(lastValidEvent.origin_server_ts).toLocaleString()
+          : '';
+        setRooms(prev =>
+          prev.map(r =>
+            r.id === roomId ? { ...r, subtitle: displayMessage, date } : r
+          )
+        );
+      } else {
+        setRooms(prev =>
+          prev.map(r =>
+            r.id === roomId ? { ...r, subtitle: 'Нет сообщений', date: '' } : r
+          )
+        );
+      }
+    } catch (err) {
+      // тихо игнорируем
+    }
+  };
+
   const addNewRoom = (roomId) => {
     if (rooms.some(r => r.id === roomId)) return;
     fetchRooms();
   };
+
+  // При возврате на главную страницу обновляем список, чтобы избежать мигания удалённых сообщений
+  useEffect(() => {
+    if (location.pathname === '/') {
+      fetchRooms();
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     const matrixToken = localStorage.getItem('matrix_access_token');
@@ -191,7 +235,6 @@ export default function Rooms({ width }) {
       const content = event.getContent();
       const body = content.body || '';
       const msgtype = content.msgtype;
-      const sender = event.getSender();
 
       let displayMessage = '';
       if (msgtype === 'm.text') displayMessage = body;
@@ -202,8 +245,13 @@ export default function Rooms({ width }) {
       else displayMessage = body || 'Сообщение';
 
       const timestamp = event.getDate();
-      updateRoomLastMessage(roomId, displayMessage, timestamp, sender);
-      // Уведомления отключены – ничего не делаем
+      updateRoomLastMessage(roomId, displayMessage, timestamp);
+    });
+
+    client.on('Room.redaction', (redactionEvent, room) => {
+      if (!room) return;
+      const roomId = room.roomId;
+      refreshLastMessage(roomId);
     });
 
     client.on('Room.myMembership', (room, membership) => {
@@ -232,15 +280,6 @@ export default function Rooms({ width }) {
   }, []);
 
   useEffect(() => {
-    const handleClearUnread = (event) => {
-      const { roomId } = event.detail;
-      setRooms(prev => prev.map(r => r.id === roomId ? { ...r, unread: 0 } : r));
-    };
-    window.addEventListener('clear-unread', handleClearUnread);
-    return () => window.removeEventListener('clear-unread', handleClearUnread);
-  }, []);
-
-  useEffect(() => {
     const handleRoomCreated = (event) => {
       const newRoom = event.detail;
       setRooms(prevRooms => {
@@ -261,7 +300,7 @@ export default function Rooms({ width }) {
 
   useEffect(() => {
     const handleRoomUpdated = (event) => {
-      const { roomId, title, avatar, subtitle, date, unread } = event.detail;
+      const { roomId, title, avatar, subtitle, date } = event.detail;
       setRooms(prevRooms =>
         prevRooms.map(room => {
           if (room.id !== roomId) return room;
@@ -269,7 +308,6 @@ export default function Rooms({ width }) {
           if (title !== undefined) updated.title = title;
           if (avatar !== undefined) updated.avatar = normalizeAvatarUrl(avatar, roomId);
           if (subtitle !== undefined) updated.subtitle = subtitle;
-          if (unread !== undefined) updated.unread = unread;
           if (date !== undefined && date !== null && date !== '') {
             updated.date = date;
           } else {
@@ -300,7 +338,6 @@ export default function Rooms({ width }) {
   );
 
   const handleRoomClick = (room) => {
-    setRooms(prev => prev.map(r => r.id === room.id ? { ...r, unread: 0 } : r));
     navigate(`/chat/${encodeURIComponent(room.id)}`, {
       state: { isCreator: room.is_creator, isDirect: room.is_direct },
     });

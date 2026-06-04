@@ -1,4 +1,3 @@
-// features/chat/Chat.jsx
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Input } from 'react-chat-elements';
@@ -76,6 +75,7 @@ export default function Chat() {
   const [sendingInProgress, setSendingInProgress] = useState(false);
   const [fileModalProps, setFileModalProps] = useState(null);
   const [memberCount, setMemberCount] = useState(0);
+  const [members, setMembers] = useState([]);
 
   const matrixClient = useRef(null);
   const isSyncingRef = useRef(false);
@@ -90,6 +90,34 @@ export default function Chat() {
   const getMatrixToken = () => localStorage.getItem('matrix_access_token');
   const getCurrentUserId = () => localStorage.getItem('matrix_user_id');
   const isAdmin = localStorage.getItem('user_is_admin') === 'true';
+
+  // ✅ fetchMembers больше не зависит от isGroup (только roomId) – теперь он всегда выполняется при вызове
+  const fetchMembers = useCallback(async () => {
+    if (!roomId) return;
+    try {
+      const token = getMatrixToken();
+      const membersUrl = `${MATRIX_HOME}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/members`;
+      const res = await fetch(membersUrl, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) {
+        const data = await res.json();
+        const membersMap = new Map();
+        (data.chunk || []).forEach(event => {
+          if (event.content?.membership !== 'leave') {
+            membersMap.set(event.state_key, event); // последнее событие перезапишет предыдущее
+          }
+        });
+        const membersList = Array.from(membersMap.values()).map(m => ({
+          userId: m.state_key,
+          displayName: m.content?.displayname || m.state_key.split(':')[0].substring(1),
+          avatarUrl: m.content?.avatar_url || null,
+        }));
+        setMembers(membersList);
+        setMemberCount(membersList.length);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch members', err);
+    }
+  }, [roomId]);
 
   const initClient = () => {
     const token = getMatrixToken();
@@ -219,11 +247,19 @@ export default function Chat() {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       const events = data.chunk.reverse();
+
+      const validEvents = events.filter(ev => {
+        if (ev.unsigned?.redacted_because) return false;
+        const content = ev.content || {};
+        if (!content.body && !content.msgtype) return false;
+        return true;
+      });
+
       const currentUserId = getCurrentUserId();
-      const uniqueSenders = [...new Set(events.map(ev => ev.sender || ev.getSender?.()))];
+      const uniqueSenders = [...new Set(validEvents.map(ev => ev.sender || ev.getSender?.()))];
       await Promise.all(uniqueSenders.map(s => fetchSenderName(s)));
 
-      const formatted = events.map(ev => formatMatrixEvent(ev, currentUserId)).filter(Boolean);
+      const formatted = validEvents.map(ev => formatMatrixEvent(ev, currentUserId)).filter(Boolean);
       formatted.forEach(m => processedEventIds.current.add(m.id));
       return formatted;
     } catch (err) {
@@ -250,80 +286,159 @@ export default function Chat() {
     return data.content_uri;
   };
 
-  const sendFile = async (file) => {
-    if (!matrixClient.current || isLoading) return;
-    try {
-      setSendingInProgress(true);
-      const contentUri = await uploadContent(file);
-      let msgtype = 'm.file';
-      let info = {};
-      if (file.type.startsWith('image/')) {
-        msgtype = 'm.image';
-        info = { mimetype: file.type, size: file.size };
-      } else if (file.type.startsWith('audio/')) {
-        msgtype = 'm.audio';
-        info = { mimetype: file.type, size: file.size, duration: 0 };
-      } else {
-        info = { mimetype: file.type, size: file.size };
-      }
-
-      const result = await matrixClient.current.sendMessage(roomId, null, {
-        msgtype,
-        body: file.name,
-        url: contentUri,
-        info,
-      });
-
-      archiveMessage({
-        getContent: () => ({ body: file.name, msgtype: msgtype, url: contentUri }),
-        getSender: () => getCurrentUserId(),
-        getId: () => result?.event_id ?? '',
-        getDate: () => new Date(),
-      });
-    } catch (err) {
-      console.error('[sendFile] error', err);
-      setError('Не удалось отправить файл');
-      setTimeout(() => setError(null), 3000);
-    } finally {
-      setSendingInProgress(false);
+const sendFile = async (file) => {
+  if (!matrixClient.current || isLoading) return;
+  let tmpId = null;
+  try {
+    setSendingInProgress(true);
+    const contentUri = await uploadContent(file);
+    let msgtype = 'm.file';
+    let info = {};
+    if (file.type.startsWith('image/')) {
+      msgtype = 'm.image';
+      info = { mimetype: file.type, size: file.size };
+    } else if (file.type.startsWith('audio/')) {
+      msgtype = 'm.audio';
+      info = { mimetype: file.type, size: file.size, duration: 0 };
+    } else {
+      info = { mimetype: file.type, size: file.size };
     }
-  };
+
+    // ✅ Создаём временное сообщение
+    tmpId = `~file_${roomId}:${Date.now()}.${Math.random().toString(36).substr(2, 5)}`;
+    const currentUserId = getCurrentUserId();
+    const me = senderNames.current.get(currentUserId) || currentUserId.split(':')[0].substring(1);
+    const fileUrl = normalizeAvatarUrl(contentUri, roomId);
+
+    const tmpMsg = {
+      id: tmpId,
+      position: 'right',
+      title: me,
+      date: new Date().toLocaleString(),
+      type: msgtype === 'm.image' ? 'photo' : (msgtype === 'm.audio' ? 'audio' : 'file'),
+      text: file.name,
+      data: {
+        url: fileUrl,
+        size: file.size,
+        mimeType: file.type,
+        ...(msgtype === 'm.image' && { uri: fileUrl }),
+        ...(msgtype === 'm.audio' && { src: fileUrl }),
+      },
+      ...(msgtype !== 'm.image' && { fileURL: fileUrl }),
+      ...(msgtype === 'm.audio' && { audioSrc: fileUrl }),
+    };
+    setMessages(prev => [...prev, tmpMsg]);
+    processedEventIds.current.add(tmpId);
+
+    const result = await matrixClient.current.sendMessage(roomId, null, {
+      msgtype,
+      body: file.name,
+      url: contentUri,
+      info,
+    });
+
+    // ✅ Обновляем id на реальный event_id
+    if (result?.event_id) {
+      setMessages(prev =>
+        prev.map(m => (m.id === tmpId ? { ...m, id: result.event_id } : m))
+      );
+      processedEventIds.current.add(result.event_id);
+      processedEventIds.current.delete(tmpId);
+    } else {
+      throw new Error('No event_id in response');
+    }
+
+    archiveMessage({
+      getContent: () => ({ body: file.name, msgtype, url: contentUri }),
+      getSender: () => currentUserId,
+      getId: () => result?.event_id ?? '',
+      getDate: () => new Date(),
+    });
+  } catch (err) {
+    console.error('[sendFile] error', err);
+    setError('Не удалось отправить файл');
+    setTimeout(() => setError(null), 3000);
+    // Удаляем временное сообщение при ошибке
+    if (tmpId) {
+      setMessages(prev => prev.filter(m => m.id !== tmpId));
+      processedEventIds.current.delete(tmpId);
+    }
+  } finally {
+    setSendingInProgress(false);
+  }
+};
 
   const sendAudio = async (audioBlob) => {
-    if (!matrixClient.current || isLoading) return;
-    try {
-      setSendingInProgress(true);
-      const fileName = `voice_${Date.now()}.webm`;
-      const file = new File([audioBlob], fileName, { type: 'audio/webm' });
-      const contentUri = await uploadContent(file);
+  if (!matrixClient.current || isLoading) return;
+  let tmpId = null;
+  try {
+    setSendingInProgress(true);
+    const fileName = `voice_${Date.now()}.webm`;
+    const file = new File([audioBlob], fileName, { type: 'audio/webm' });
+    const contentUri = await uploadContent(file);
 
-      const result = await matrixClient.current.sendMessage(roomId, null, {
-        msgtype: 'm.audio',
-        body: 'Голосовое сообщение',
-        url: contentUri,
-        info: { mimetype: 'audio/webm', size: audioBlob.size, duration: 0 },
-      });
+    // ✅ Создаём временное сообщение
+    tmpId = `~audio_${roomId}:${Date.now()}.${Math.random().toString(36).substr(2, 5)}`;
+    const currentUserId = getCurrentUserId();
+    const me = senderNames.current.get(currentUserId) || currentUserId.split(':')[0].substring(1);
+    const audioSrc = normalizeAvatarUrl(contentUri, roomId);
 
-      archiveMessage({
-        getContent: () => ({ body: 'Голосовое сообщение', msgtype: 'm.audio', url: contentUri }),
-        getSender: () => getCurrentUserId(),
-        getId: () => result?.event_id ?? '',
-        getDate: () => new Date(),
-      });
-    } catch (err) {
-      console.error('[sendAudio] error', err);
-      setError('Не удалось отправить голосовое сообщение');
-      setTimeout(() => setError(null), 3000);
-    } finally {
-      setSendingInProgress(false);
+    const tmpMsg = {
+      id: tmpId,
+      position: 'right',
+      title: me,
+      date: new Date().toLocaleString(),
+      type: 'audio',
+      text: 'Голосовое сообщение',
+      audioSrc,
+      data: { url: audioSrc, size: audioBlob.size, src: audioSrc },
+    };
+    setMessages(prev => [...prev, tmpMsg]);
+    processedEventIds.current.add(tmpId);
+
+    const result = await matrixClient.current.sendMessage(roomId, null, {
+      msgtype: 'm.audio',
+      body: 'Голосовое сообщение',
+      url: contentUri,
+      info: { mimetype: 'audio/webm', size: audioBlob.size, duration: 0 },
+    });
+
+    // ✅ Обновляем id на реальный event_id
+    if (result?.event_id) {
+      setMessages(prev =>
+        prev.map(m => (m.id === tmpId ? { ...m, id: result.event_id } : m))
+      );
+      processedEventIds.current.add(result.event_id);
+      processedEventIds.current.delete(tmpId);
+    } else {
+      throw new Error('No event_id in response');
     }
-  };
+
+    archiveMessage({
+      getContent: () => ({ body: 'Голосовое сообщение', msgtype: 'm.audio', url: contentUri }),
+      getSender: () => currentUserId,
+      getId: () => result?.event_id ?? '',
+      getDate: () => new Date(),
+    });
+  } catch (err) {
+    console.error('[sendAudio] error', err);
+    setError('Не удалось отправить голосовое сообщение');
+    setTimeout(() => setError(null), 3000);
+    // Удаляем временное сообщение при ошибке
+    if (tmpId) {
+      setMessages(prev => prev.filter(m => m.id !== tmpId));
+      processedEventIds.current.delete(tmpId);
+    }
+  } finally {
+    setSendingInProgress(false);
+  }
+};
 
   const sendMessage = async (text) => {
     if (!text.trim() || !matrixClient.current || sendingInProgress || isLoading) return;
     let tmpId = null;
     try {
-      tmpId = `~tmp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      tmpId = `~!${roomId}:${Date.now()}.${Math.random().toString(36).substr(2, 5)}`;
       const currentUserId = getCurrentUserId();
       const me = senderNames.current.get(currentUserId) || currentUserId.split(':')[0].substring(1);
 
@@ -343,18 +458,22 @@ export default function Chat() {
         body: text.trim(),
       });
 
+      if (result?.event_id) {
+        setMessages(prev =>
+          prev.map(m => (m.id === tmpId ? { ...m, id: result.event_id } : m))
+        );
+        processedEventIds.current.add(result.event_id);
+        processedEventIds.current.delete(tmpId);
+      } else {
+        throw new Error('No event_id in response');
+      }
+
       archiveMessage({
         getContent: () => ({ body: text.trim(), msgtype: 'm.text' }),
         getSender: () => currentUserId,
         getId: () => result.event_id,
         getDate: () => new Date(),
       });
-
-      setMessages(prev =>
-        prev.map(m => (m.id === tmpId ? { ...m, id: result.event_id } : m))
-      );
-      processedEventIds.current.add(result.event_id);
-      processedEventIds.current.delete(tmpId);
     } catch (err) {
       console.error('[sendMessage] error', err);
       setError('Не удалось отправить сообщение');
@@ -477,7 +596,6 @@ export default function Chat() {
       }
       setCompanionName(displayName);
       setCompanionAvatar(normalizeAvatarUrl(avatarMxc, roomId));
-      // обновление статуса, ошибки игнорируем
       try {
         const presenceUrl = `${MATRIX_HOME}/_matrix/client/v3/presence/${encodeURIComponent(companion.state_key)}/status`;
         const presenceRes = await fetch(presenceUrl, {
@@ -530,22 +648,6 @@ export default function Chat() {
     });
   };
 
-  const fetchMemberCount = async () => {
-    if (!isGroup) return;
-    try {
-      const token = getMatrixToken();
-      const membersUrl = `${MATRIX_HOME}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/members`;
-      const res = await fetch(membersUrl, { headers: { Authorization: `Bearer ${token}` } });
-      if (res.ok) {
-        const data = await res.json();
-        const active = data.chunk?.filter(m => m.membership !== 'leave') || [];
-        setMemberCount(active.length);
-      }
-    } catch (err) {
-      console.warn('Failed to update member count', err);
-    }
-  };
-
   const sendReadReceipt = async () => {
     if (!matrixClient.current || !roomId) return;
     try {
@@ -585,6 +687,13 @@ export default function Chat() {
     setRoomAvatar(normalizeAvatarUrl(newAvatarMxc, roomId));
   };
 
+  const handleMemberCountChange = (newCount, updatedMembers) => {
+    setMemberCount(newCount);
+    if (updatedMembers) {
+      setMembers(updatedMembers);
+    }
+  };
+
   useEffect(() => {
     const handleRoomNameUpdate = (event) => {
       if (event.detail.roomId === roomId) {
@@ -610,7 +719,6 @@ export default function Chat() {
     return () => window.removeEventListener('profile-updated', handleProfileUpdated);
   }, []);
 
-  // Основной useEffect инициализации чата
   useEffect(() => {
     if (!roomId) return;
     const token = getMatrixToken();
@@ -645,7 +753,11 @@ export default function Chat() {
         const direct = roomDetails.data.is_direct;
         if (direct !== undefined) setIsGroup(!direct);
         if (roomDetails.data.is_creator !== undefined) setIsCreator(roomDetails.data.is_creator);
-        if (roomDetails.data.members) setMemberCount(roomDetails.data.members.length);
+
+        // ✅ Теперь fetchMembers точно выполнится, так как внутри нет проверки isGroup
+        if (!direct) {
+          await fetchMembers();
+        }
 
         if (direct) {
           await fetchCompanionInfoViaHttp(token, roomId, signal);
@@ -668,20 +780,30 @@ export default function Chat() {
           }, 2000);
         }
 
+        client.on('Room.redaction', (redactionEvent, room) => {
+          if (room.roomId !== roomId) return;
+          const redactedEventId = redactionEvent.event.redacts;
+          if (redactedEventId) {
+            setMessages(prev => prev.filter(m => m.id !== redactedEventId));
+            processedEventIds.current.delete(redactedEventId);
+          }
+        });
+
         client.on('Room.timeline', async (event, room, toStartOfTimeline) => {
           if (room.roomId !== roomId) return;
 
-          if (event.getType() === 'm.room.message') {
-            const sender = event.getSender();
-            if (sender && sender !== getCurrentUserId()) {
-              archiveMessage(event);
-            }
-          }
-
+          // Автоматически обновляем список участников при любых изменениях членства
           if (event.getType() === 'm.room.member') {
-            fetchMemberCount();
+            fetchMembers();
             return;
           }
+
+          if (event.getType() === 'm.room.message') {
+            const sender = event.getSender();
+            if (sender === getCurrentUserId()) return;
+            archiveMessage(event);
+          }
+
           if (toStartOfTimeline) return;
 
           const eventId = event.getId ? event.getId() : event.event_id;
@@ -712,7 +834,7 @@ export default function Chat() {
 
         client.on("Room.myMembership", (room, membership) => {
           if (room.roomId === roomId) {
-            fetchMemberCount();
+            // ничего не делаем
           }
           if (membership === "invite") {
             client.joinRoom(room.roomId)
@@ -758,7 +880,7 @@ export default function Chat() {
         audioElementRef.current.src = '';
       }
     };
-  }, [roomId]);
+  }, [roomId, fetchMembers]);
 
   if (!getMatrixToken()) return <div className="chat-error"><p>Нет доступа к Matrix</p><button onClick={() => navigate('/')}>Вернуться к списку чатов</button></div>;
   if (isLoading) return <div className="chat-loading">Загрузка чата...</div>;
@@ -809,11 +931,21 @@ export default function Chat() {
           onRoomDeleted={() => navigate('/')}
           onRoomNameUpdate={(newName) => setRoomName(newName)}
           onRoomAvatarUpdate={handleRoomAvatarUpdate}
+          members={members}
+          memberCount={memberCount}
+          onMemberCountChange={handleMemberCountChange}
+          onRefreshMembers={fetchMembers}
         />
       )}
       {callActive && <Call userName={companionName} userAvatar={companionAvatar} onCallClick={() => setCallActive(false)} />}
       {inviteModalOpen && (
-        <InviteUserModal roomId={roomId} onClose={() => setInviteModalOpen(false)} />
+        <InviteUserModal
+          roomId={roomId}
+          onClose={() => setInviteModalOpen(false)}
+          members={members}
+          allContacts={[]}
+          onInvited={fetchMembers}
+        />
       )}
       {fileModalProps && (
         <FileListModal

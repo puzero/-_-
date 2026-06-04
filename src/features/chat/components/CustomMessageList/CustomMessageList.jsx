@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { saveAs } from 'file-saver';
 import { useMediaBlob } from '../../../../shared/hooks/useMediaBlob';
 import './CustomMessageList.css';
@@ -23,6 +23,8 @@ export default function CustomMessageList({ dataSource, onMessageClick, onDelete
   const messagesEndRef = useRef(null);
   const currentUserId = localStorage.getItem('matrix_user_id');
   const currentUsername = currentUserId ? currentUserId.split(':')[0].substring(1) : '';
+
+  const [removingIds, setRemovingIds] = useState(new Set());
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
@@ -52,12 +54,27 @@ export default function CustomMessageList({ dataSource, onMessageClick, onDelete
   };
 
   const isOwnMessage = (message) => {
-    const myId = localStorage.getItem('matrix_user_id');
-    if (!myId) return false;
-    // title – это displayName или локальная часть sender
-    // надёжнее сверять position, но position зависит от currentUserId, переданного при форматировании
-    // поэтому используем position, который у своих сообщений 'right'
     return message.position === 'right';
+  };
+
+  // ✅ Удаление разрешено только для подтверждённых сообщений (event_id начинается с '$')
+  const canDelete = (msg) => {
+    const own = isOwnMessage(msg);
+    const isReal = msg.id.startsWith('$');   // временные ID начинаются с '~'
+    return own && isReal;
+  };
+
+  const handleDelete = (msg) => {
+    if (!canDelete(msg)) return;
+    setRemovingIds(prev => new Set(prev).add(msg.id));
+    setTimeout(() => {
+      onDeleteMessage?.(msg);
+      setRemovingIds(prev => {
+        const next = new Set(prev);
+        next.delete(msg.id);
+        return next;
+      });
+    }, 300);
   };
 
   const renderContent = (message) => {
@@ -94,17 +111,24 @@ export default function CustomMessageList({ dataSource, onMessageClick, onDelete
   return (
     <div className="custom-message-list">
       {dataSource.map((msg) => (
-        <div key={msg.id} className={`custom-message-item custom-message-item-${msg.position}`}>
-          <div className="custom-message-avatar">{msg.title?.[0]?.toUpperCase() || '?'}</div>
+        <div
+          key={msg.id}
+          className={`custom-message-item custom-message-item-${msg.position} ${
+            removingIds.has(msg.id) ? 'removing' : ''
+          }`}
+        >
+          <div className="custom-message-avatar">
+            {msg.title?.[0]?.toUpperCase() || '?'}
+          </div>
           <div className="custom-message-bubble">
             <div className="custom-message-header">
               <span className="custom-message-title">{msg.title}</span>
-              {isOwnMessage(msg) && (
+              {canDelete(msg) && (
                 <button
                   className="custom-message-delete-btn"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteMessage?.(msg);
+                    handleDelete(msg);
                   }}
                   title="Удалить сообщение"
                 >

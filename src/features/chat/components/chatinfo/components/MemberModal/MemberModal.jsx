@@ -1,4 +1,4 @@
-// features/chat/components/chatinfo/components/MemberModal/MemberModal.jsx
+import { useState } from 'react';
 import Overlay from '../../../../../../shared/ui/Overlay/Overlay';
 import './MemberModal.css';
 
@@ -12,7 +12,6 @@ const ROLE_LABELS = {
 
 const normalizeAvatarUrl = (url, roomId) => {
   if (!url || typeof url !== 'string') return '/default-avatar.png';
-  // Используем matrix_access_token, а не access_token
   const token = localStorage.getItem('access_token');
   const appendParams = (base) => {
     const params = [];
@@ -45,13 +44,29 @@ const normalizeAvatarUrl = (url, roomId) => {
 
 export default function MembersModal({
   roomId,
-  members,
-  contactsInfo,
+  members = [],
+  allContacts = [],
   loading,
   canKick,
   onKickUser,
   onClose,
 }) {
+  const [kickingUserId, setKickingUserId] = useState(null);
+
+  const contactsMap = new Map((allContacts || []).map(c => [c.matrix_user_id, c]));
+
+  const handleKick = async (userId) => {
+    if (!window.confirm(`Исключить пользователя ${userId}?`)) return;
+    setKickingUserId(userId);
+    try {
+      await onKickUser(userId); // теперь onKickUser асинхронный и сам обновляет список
+    } catch {
+      // ошибка уже обработана в ChatInfo (alert)
+    } finally {
+      setKickingUserId(null);
+    }
+  };
+
   return (
     <>
       <Overlay onClick={onClose} />
@@ -65,7 +80,9 @@ export default function MembersModal({
         ) : (
           <ul className="members-list">
             {members.map((member) => {
-              const role = contactsInfo[member.userId] || '';
+              const contact = contactsMap.get(member.userId);
+              const role = contact ? contact.role : '';
+              const position = contact ? contact.position : '';
               return (
                 <li key={member.userId} className="member-item">
                   <img
@@ -75,15 +92,19 @@ export default function MembersModal({
                   />
                   <div className="member-info">
                     <span className="member-name">{member.displayName}</span>
-                    {role && <span className="member-role">{ROLE_LABELS[role] || role}</span>}
+                    <span className="member-role">
+                      {role ? ROLE_LABELS[role] || role : ''}
+                      {position ? ` · ${position}` : ''}
+                    </span>
                   </div>
                   {canKick && (
                     <button
                       className="member-kick-btn"
-                      onClick={() => onKickUser(member.userId)}
+                      onClick={() => handleKick(member.userId)}
+                      disabled={kickingUserId === member.userId}
                       title="Исключить"
                     >
-                      &times;
+                      {kickingUserId === member.userId ? '...' : '\u00D7'}
                     </button>
                   )}
                 </li>
